@@ -4,6 +4,7 @@
  * Optional: Requires network access and can be skipped in CI
  */
 import { assert, assertExists } from "jsr:@std/assert";
+import { parseEmbeddedJson } from "../embedded-json.js";
 
 const TIMEOUT = 30000; // 30 seconds per test
 const ENABLE_NETWORK_TESTS = Deno.env.get("ENABLE_NETWORK_TESTS") === "true";
@@ -64,21 +65,7 @@ Deno.test({
 
       assert(response.ok, `Episode page returned ${response.status}`);
 
-      const html = await response.text();
-      const type_str = 'type="application/json"';
-      const json_start = html.indexOf(type_str);
-
-      assert(
-        json_start !== -1,
-        "Episode page should contain embedded JSON data",
-      );
-
-      const json_end = html.lastIndexOf("</script>");
-      const json_str = html.substring(
-        json_start + type_str.length + 1,
-        json_end,
-      );
-      const jsonData = JSON.parse(json_str);
+      const jsonData = parseEmbeddedJson(await response.text(), url);
 
       assertExists(jsonData.props, "JSON should have props field");
       assertExists(

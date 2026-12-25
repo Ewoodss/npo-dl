@@ -36,20 +36,17 @@ async function runCommand(command, args, result) {
   return await new Promise((success, reject) => {
     const cmd = spawn(command, args);
     const stdout = cmd.stdout;
-    let stdoutData = null;
 
-    stdout.on("end", () => {
-      console.log(`finished: ${command} ${args}`);
-      success(result);
-    });
+    stdout.on("data", (data) => console.log(data + `\t [${result}]`));
 
-    stdout.on("readable", () => {
-      stdoutData = stdout.read();
-      if (stdoutData != null) console.log(stdoutData + `\t [${result}]`);
-    });
-
-    cmd.stderr.on("error", (data) => {
-      reject(data);
+    cmd.on("error", reject);
+    cmd.on("close", (code, signal) => {
+      if (code === 0) {
+        console.log(`finished: ${command} ${args}`);
+        success(result);
+      } else {
+        reject(new Error(`${command} failed with ${signal ? `signal ${signal}` : `exit code ${code}`}`));
+      }
     });
   });
 }
@@ -62,4 +59,15 @@ function getKeyPath(filename) {
   return join(getVideoPath(), "/keys/", filename + ".json");
 }
 
-export { deleteFile, fileExists, getKeyPath, getVideoPath, parseBoolean, runCommand, sleep };
+function generateFileName(episodeData) {
+  const { series, title, programKey, season } = episodeData;
+  const seasonNumber = parseInt(season.replace(/^Seizoen\s+/i, ""), 10);
+  const episodeNumber = parseInt(programKey.replace(/^Afl\.\s*/i, "").split(/[•.]/)[0], 10);
+  if (!Number.isFinite(seasonNumber) || !Number.isFinite(episodeNumber)) {
+    throw new Error(`Could not determine season/episode number for ${series} - ${title}`);
+  }
+  return `${series} - S${String(seasonNumber).padStart(2, "0")}E${String(episodeNumber).padStart(2, "0")} - ${title}`
+    .replace(/[/\\?%*:|"<>]/g, "#");
+}
+
+export { deleteFile, fileExists, generateFileName, getKeyPath, getVideoPath, parseBoolean, runCommand, sleep };

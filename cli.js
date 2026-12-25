@@ -56,14 +56,10 @@ program.command("download")
     try {
       const episodesData = await getEpisodesData(url);
 
-      // Detect content type
+      // The /afleveringen route represents the full series, regardless of episode count.
       let contentType = "episode";
       if (episodesData.length > 1) {
-        if (url.includes("/serie/")) {
-          contentType = episodesData.length > 10 ? "series" : "season";
-        } else {
-          contentType = "season";
-        }
+        contentType = url.includes("/serie/") && url.endsWith("/afleveringen") ? "series" : "season";
       }
 
       console.log(`Detected: ${contentType} (${episodesData.length} episode${episodesData.length > 1 ? "s" : ""})`);

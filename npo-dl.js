@@ -2,8 +2,9 @@ import { XMLParser } from "fast-xml-parser";
 import getWvKeys from "./getwvkeys.js";
 import { existsSync, mkdirSync, readFileSync, writeFile } from "node:fs";
 import process from "node:process";
-import { fileExists, getKeyPath, getVideoPath } from "./utils.js";
+import { fileExists, generateFileName, getKeyPath, getVideoPath } from "./utils.js";
 import axios from "axios";
+import { parseEmbeddedJson } from "./embedded-json.js";
 
 const options = {
   ignoreAttributes: false,
@@ -37,15 +38,7 @@ async function getEmbededJsonData(url) {
     url,
   );
 
-  const type_str = 'type="application/json"';
-  const json_start = response.data.indexOf(type_str);
-  const json_end = response.data.lastIndexOf("</script>");
-  const json_str = response.data.substring(
-    json_start + type_str.length + 1,
-    json_end,
-  );
-
-  return JSON.parse(json_str);
+  return parseEmbeddedJson(response.data, url);
 }
 
 const urlTypes = Object.freeze({
@@ -145,8 +138,8 @@ async function getEpisodeData(url) {
   return {
     productId: episodeData.productId,
     url: `${url}/afspelen`,
-    series: episodeData.series.title,
-    season: episodeData.season.seasonKey,
+    series: typeof episodeData.series === "string" ? episodeData.series : episodeData.series?.title,
+    season: typeof episodeData.season === "string" ? episodeData.season : episodeData.season?.seasonKey,
     title: episodeData.title,
     programKey: episodeData.programKey,
   };
@@ -283,9 +276,7 @@ function writeKeyFile(path, data) {
 
 async function getWVKeys(pssh, customLicenseUrl) {
   const promise = new Promise((success, reject) => {
-    if (authKey === "") {
-      reject("no auth key");
-    }
+    if (authKey === "") reject("no auth key");
     const licenseUrl = customLicenseUrl || WidevineProxyUrl;
 
     const js_getWVKeys = new getWvKeys(
@@ -305,31 +296,6 @@ async function getWVKeys(pssh, customLicenseUrl) {
     });
   });
   return await promise;
-}
-
-function generateFileName(episodeData) {
-  const rawSerie = episodeData.series;
-  const rawTitle = episodeData.title;
-  const rawNumber = episodeData.programKey;
-  const rawSeason = episodeData.season;
-
-  let filename = "";
-
-  filename += rawSerie + " - ";
-  // remove word "Seizoen" from rawSeason
-  const seasonNumber = parseInt(rawSeason.replace("Seizoen ", ""));
-  const episodeNumber = parseInt(
-    rawNumber.replace("Afl. ", "").split("•")[0],
-  );
-  // add season and episode number to filename formatted as SxxExx
-  filename += "S" + seasonNumber.toString().padStart(2, "0") + "E" +
-    episodeNumber.toString().padStart(2, "0") + " - ";
-  filename += rawTitle;
-
-  // remove illegal characters from filename
-  filename = filename.replace(/[/\\?%*:|"<>]/g, "#");
-
-  return filename;
 }
 
 export { getCookie, getEpisodesData, getInformation };
